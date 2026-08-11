@@ -5,21 +5,36 @@ import AppRoutes from '../components/AppRoutes'
 import ScrollToTop from '../components/ScrollToTop'
 import 'react-toastify/dist/ReactToastify.css';
 import { ToastContainer } from "react-toastify";
-
+import { getEmployees, saveEmployees } from '../utils/employeeStorage'
 
 import '../App.css'
 
 export default function App() {
   const [isInitializing, setIsInitializing] = React.useState(true)
   const [isDirectoryLoading, setIsDirectoryLoading] =React.useState(true)
+  
 const [employees, setEmployees] = React.useState([]);
+  const [loadError, setLoadError] = React.useState(false);
 
-   React.useEffect(() => {
-  const storedEmployees =
-    JSON.parse(localStorage.getItem("employees")) || [];
+  const reloadEmployees = React.useCallback(() => {
+    try {
+      const storedEmployees = getEmployees();
+      setEmployees(storedEmployees);
+      setLoadError(false);
+    } catch (e) {
+      setLoadError(true);
+    }
+  }, []);
 
-  setEmployees(storedEmployees);
-}, []);
+  React.useEffect(() => {
+    try {
+      const storedEmployees = getEmployees();
+      setEmployees(storedEmployees);
+      setLoadError(false);
+    } catch (e) {
+      setLoadError(true);
+    }
+  }, []);
 
     React.useEffect(() => {
     const initializeTimer = window.setTimeout(() => setIsInitializing(false), 650)
@@ -29,7 +44,27 @@ const [employees, setEmployees] = React.useState([]);
       window.clearTimeout(initializeTimer)
       window.clearTimeout(directoryTimer)
     }
-  }, [])
+  }, []);
+
+      const handleDeleteEmployee = (employeeId) => {
+      const employeeExists = employees.some(
+        (employee) => employee.id === employeeId
+      )
+
+      if (!employeeExists) {
+        return false
+      }
+
+      const updatedEmployees = employees.filter(
+        (employee) => employee.id !== employeeId
+      )
+
+      setEmployees(updatedEmployees)
+
+      saveEmployees(updatedEmployees)
+
+      return true
+    }
 
   return (
     <BrowserRouter>
@@ -44,11 +79,14 @@ const [employees, setEmployees] = React.useState([]);
         toastClassName="custom-toast"
         progressClassName="custom-progress"
       />
-      <FullScreenLoader isLoading={isInitializing} />
+      <FullScreenLoader isInitializing={isInitializing} />
       <div className={`app-content ${isInitializing ? 'is-initializing' : 'is-ready'}`} aria-busy={isInitializing || isDirectoryLoading}>
         <ScrollToTop />
         <AppRoutes employees={employees} setEmployees={setEmployees}
-         isDirectoryLoading={isDirectoryLoading} />
+        handleDeleteEmployee={handleDeleteEmployee}
+         isDirectoryLoading={isDirectoryLoading}
+         loadError={loadError}
+         reloadEmployees={reloadEmployees} />
       </div>
     </BrowserRouter>
   )
