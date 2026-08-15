@@ -1,13 +1,17 @@
 import React from 'react';
+
 import '../styles/addEmployee.css'
-import { Link , useNavigate} from 'react-router-dom';
+
+import { Link, useNavigate} from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { validateEmployee } from '../utils/employeeValidation';
 
 const initialEmployee = {
   id: "",
   name: "",
   initials: "",
   email: "",
+  company: "",
   department: "",
   salary: "",
   status: "",
@@ -15,11 +19,13 @@ const initialEmployee = {
     startDate: "",
 };
 
-export default function AddEmployeePage({employees, setEmployees}) {
+
+export default function AddEmployeePage({employees, addEmployee}) {
 
     const navigate = useNavigate();
 
     const [employee, setEmployee] = React.useState(initialEmployee);
+    const [ isSubmitting, setIsSubmitting ] = React.useState(false);
     
 
     const handleChange = (e) => {
@@ -31,72 +37,48 @@ export default function AddEmployeePage({employees, setEmployees}) {
         }));
     };
 
-            const validateEmployee = () => {
-        if (employee.name.trim().length < 3) {
-            return "Employee name must contain at least 3 characters.";
-        }
 
-        const emailExists = employees.some(
-            (emp) =>
-            emp.email.toLowerCase() === employee.email.toLowerCase()
-        );
+    const handleSubmit = async (e) => {
+  e.preventDefault();
 
-        if (emailExists) {
-            return "Email already exists.";
-        }
+  if (isSubmitting) {
+    return;
+  }
 
-        if (employee.salary <= 0) {
-            return "Salary must be greater than 0.";
-        }
-        if (employee.location.trim().length < 2) {
-        return "Location is required.";
-        };
-        if (!employee.startDate) {
-        return "Please select a start date.";
-        }
+  const error = validateEmployee(employee, employees);
 
-        return null;
-        };
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        
-       const error = validateEmployee();
-
-        if (error) {
-           toast.error(error);
-            return;
-        }
-
-        const initials = employee.name
-            .trim()
-            .split(/\s+/)
-            .map((word) => word.charAt(0).toUpperCase())
-            .join("");
+  if (error) {
+    toast.error(error);
+    return;
+  }
 
 
-        const newEmployee = {
-            ...employee,
-            id: crypto.randomUUID(),
-            initials,
-        };
-          const updatedEmployees = [newEmployee, ...employees ];
-            setEmployees(updatedEmployees);
+  setIsSubmitting(true);
 
-            localStorage.setItem(
-            "employees",
-            JSON.stringify(updatedEmployees)
-            );
+  try {
+    await addEmployee({
+    name: employee.name.trim(),
+    email: employee.email.trim(),
+    company: {
+      name: employee.company.trim(),
+    },
+    department: employee.department,
+    salary: employee.salary,
+    status: employee.status,
+    location: employee.location,
+    startDate: employee.startDate,
+  })
 
-        
-        console.log('New Employee:', newEmployee);
-        setTimeout(() => {
-            toast.success("Employee added successfully!");
-            setEmployee(initialEmployee);
-            navigate("/employees");
-        }, 500);
+    toast.success("Employee added successfully!");
 
-    };
+    setEmployee(initialEmployee);
+    navigate("/employees");
+  } catch {
+    toast.error("Unable to add employee. Please try again.");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   return (
     <>
@@ -229,8 +211,9 @@ export default function AddEmployeePage({employees, setEmployees}) {
         <button
             type="submit"
             className="primary-button"
+            disabled={isSubmitting}  
         >
-            Add Employee
+            {isSubmitting ? 'Adding...' : 'Add Employee'}
         </button>
         </div>
         </form>
